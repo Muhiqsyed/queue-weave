@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Wardrobe Callboard</title><style>__CSS__</style></head>
+<body><main>
+<header><div class="mast"><span>WARDROBE DEPARTMENT</span><span>QUICK CHANGE / CALLBOARD</span></div>
+<h1>Wardrobe Callboard</h1><p>Find a dresser for every quick change, with time to cross the stage.</p></header>
+<div class="controls"><button id="load" type="button">Load rehearsal</button><button id="jam" type="button">Show collision</button><label for="walk">Across-stage walk <input id="walk" type="number" min="0" max="120" step="1" value="12"> sec</label></div>
+<section class="sheet" aria-labelledby="call"><div class="section-head"><h2 id="call"><span>01</span> Change cues</h2><button id="addCue">+ Add cue</button></div><p>Times are seconds from the same cue clock. L and R are stage left and right.</p><div id="cues" class="rows"></div></section>
+<section class="sheet" aria-labelledby="roster"><div class="section-head"><h2 id="roster"><span>02</span> Dresser roster</h2><button id="addDresser">+ Add dresser</button></div><p>Separate skills with commas. Each dresser is available for one continuous time window.</p><div id="dressers" class="rows"></div></section>
+<form id="run"><button class="primary">Check plan</button><button id="export" type="button" disabled>Download check (JSON)</button></form>
+<section class="result" id="result" aria-live="polite" aria-atomic="true"><h2>Ready to check</h2><p>Load a rehearsal or enter your own cues.</p></section>
+<footer>Fictional rehearsal data · AI-generated portfolio project · Runs offline</footer></main>
+<script type="module">__JS__</script></body></html>
+

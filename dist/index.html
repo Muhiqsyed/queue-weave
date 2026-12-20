@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Wardrobe Callboard</title><style>*{box-sizing:border-box}html{font:16px/1.45 system-ui,sans-serif;color:#263238;background:#faf9f6}body{margin:0}main{max-width:1060px;margin:auto;padding:2.2rem 1.4rem 1rem}header{padding-bottom:1.4rem;border-bottom:3px double #294959}.mast{display:flex;justify-content:space-between;gap:1rem;font:700 .66rem/1.5 ui-monospace,monospace;letter-spacing:.16em;color:#345b68}.mast span:last-child{text-align:right}h1,h2,p{margin:0}h1{font:700 clamp(2.55rem,7vw,5.1rem)/1.04 Georgia,serif;margin:1.1rem 0 .6rem;letter-spacing:-.045em}header p{font-size:1.04rem;color:#3f5059}.controls,#run{display:flex;gap:.65rem;align-items:center;flex-wrap:wrap;padding:.9rem 0}.controls label{margin-left:auto;font-weight:650;font-size:.85rem}.controls input{width:4rem;display:inline-block;margin:0 .25rem}.sheet{padding:1rem 0;border-top:1px solid #b9c2bf}.section-head{display:flex;justify-content:space-between;align-items:center;gap:.55rem}.section-head h2{font-size:1.22rem}.section-head h2 span{color:#345b68;font:700 .72rem ui-monospace,monospace;margin-right:.35rem}.sheet p{margin:.35rem 0 .75rem;color:#485b61;font-size:.88rem}.rows{display:grid;gap:.55rem}.row{display:grid;gap:.6rem;align-items:end;padding:.7rem;background:#f1f3f0;border-left:3px solid #839c9d}.row.cue{grid-template-columns:minmax(6rem,1.5fr) .5fr .55fr .55fr minmax(4.5rem,1fr) .55fr auto}.row.dresser{grid-template-columns:1fr 1.6fr .55fr .55fr auto}.row label{display:grid;gap:.18rem;min-width:0;color:#334950;font-size:.73rem;font-weight:650}.row [data-remove]{padding-inline:.45rem;font-size:.78rem}input,select,button{font:inherit;border:1px solid #84999b;border-radius:3px}input,select{background:white;color:#263238;min-width:0;width:100%;padding:.35rem .4rem;min-height:37px}button{cursor:pointer;padding:.42rem .7rem;font-weight:650;min-height:37px;color:#284751;background:#fcfcf9}button:hover:not(:disabled){background:#e9efed}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #13617d;outline-offset:2px}button:disabled{opacity:.52;cursor:not-allowed}button.primary{background:#244757;color:white;border-color:#244757}button.primary:hover{background:#315d72}.result{padding:1rem 1.1rem;background:#eef3f1;border-top:3px solid #34756b}.result[data-state="blocked"],.result[data-state="invalid"]{background:#f8eee8;border-color:#9e452b}.result[data-state="pending"]{border-color:#8f814d;background:#f7f4e8}.result h2{font-size:1.18rem}.result p{margin:.32rem 0}.result ul{display:grid;gap:.3rem;list-style:none;margin:.7rem 0 0;padding:0}.result li{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:.4rem;border-top:1px solid #98a7a3;padding:.4rem 0}.result li span{color:#3f5059;font-size:.87rem}.result li strong,.result li span{overflow-wrap:anywhere}footer{margin-top:1.25rem;border-top:1px solid #bdc8c7;padding:.85rem 0;color:#4c5b5e;font-size:.77rem} @media(max-width:680px){main{padding:1rem .85rem}.row.cue{grid-template-columns:repeat(3,minmax(0,1fr))}.row.dresser{grid-template-columns:repeat(2,minmax(0,1fr))}.row .name{grid-column:span 2}.row.dresser .skills{grid-column:span 2}.row [data-remove]{grid-column:1/-1;justify-self:start}.controls label{margin-left:0;width:100%}.result li{grid-template-columns:1fr 1fr}.result li:last-child{border-bottom:1px solid #98a7a3}}
+</style></head>
+<body><main>
+<header><div class="mast"><span>WARDROBE DEPARTMENT</span><span>QUICK CHANGE / CALLBOARD</span></div>
+<h1>Wardrobe Callboard</h1><p>Find a dresser for every quick change, with time to cross the stage.</p></header>
+<div class="controls"><button id="load" type="button">Load rehearsal</button><button id="jam" type="button">Show collision</button><label for="walk">Across-stage walk <input id="walk" type="number" min="0" max="120" step="1" value="12"> sec</label></div>
+<section class="sheet" aria-labelledby="call"><div class="section-head"><h2 id="call"><span>01</span> Change cues</h2><button id="addCue">+ Add cue</button></div><p>Times are seconds from the same cue clock. L and R are stage left and right.</p><div id="cues" class="rows"></div></section>
+<section class="sheet" aria-labelledby="roster"><div class="section-head"><h2 id="roster"><span>02</span> Dresser roster</h2><button id="addDresser">+ Add dresser</button></div><p>Separate skills with commas. Each dresser is available for one continuous time window.</p><div id="dressers" class="rows"></div></section>
+<form id="run"><button class="primary">Check plan</button><button id="export" type="button" disabled>Download check (JSON)</button></form>
+<section class="result" id="result" aria-live="polite" aria-atomic="true"><h2>Ready to check</h2><p>Load a rehearsal or enter your own cues.</p></section>
+<footer>Fictional rehearsal data · AI-generated portfolio project · Runs offline</footer></main>
+<script type="module">// Exact small-instance search for assigning wardrobe dressers to fixed cues.
+const LIMITS = { cues: 12, dressers: 7, seconds: 3600 };
+const token = /^[A-Za-z0-9][A-Za-z0-9 _.-]{0,29}$/;
+const check = (condition, message) => { if (!condition) throw new Error(message); };
+const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+const sample = {
+  walk: 12,
+  dressers: [
+    { name: "Mara", skills: ["Fasten"], from: 0, to: 120 },
+    { name: "Ivo", skills: ["Fit"], from: 0, to: 120 },
+    { name: "Cel", skills: ["Fit", "Fasten"], from: 0, to: 65 }
+  ],
+  cues: [
+    { name: "Coat swap", side: "L", start: 20, end: 40, skill: "Fit", hands: 2 },
+    { name: "Harness reset", side: "R", start: 35, end: 55, skill: "Fasten", hands: 1 },
+    { name: "Glove fitting", side: "R", start: 60, end: 80, skill: "Fit", hands: 1 }
+  ]
+};
+const jamCue = { name: "Cape fitting", side: "L", start: 38, end: 48, skill: "Fit", hands: 1 };
+
+function validate(plan) {
+  const { dressers, cues, walk } = plan;
+  const unique = rows => new Set(rows.map(r => r.name.trim().toLowerCase())).size === rows.length;
+  const validName = n => typeof n === "string" && token.test(n.trim());
+  check(integer(walk, 0, 120), "Cross-stage walk must be 0–120 whole seconds.");
+  check(Array.isArray(dressers) && dressers.length && dressers.length <= LIMITS.dressers, "Use 1–7 dressers.");
+  check(Array.isArray(cues) && cues.length && cues.length <= LIMITS.cues, "Use 1–12 cues.");
+  dressers.forEach((d,i) => {
+    check(validName(d.name), "Dresser "+(i+1)+": use a name with 1–30 letters, digits, spaces, dots, dashes or underscores.");
+    check(Array.isArray(d.skills) && d.skills.length && d.skills.length <= 6 && d.skills.every(validName), d.name+": enter one to six comma-separated skills.");
+    check(integer(d.from,0,3599) && integer(d.to,1,3600) && d.to>d.from, d.name+": availability must end after it starts (0–3600 seconds).");
+  });
+  cues.forEach((c,i) => {
+    check(validName(c.name), "Cue "+(i+1)+": use a name with 1–30 letters, digits, spaces, dots, dashes or underscores.");
+    check(c.side==="L" || c.side==="R", c.name+": pick a stage side.");
+    check(validName(c.skill), c.name+": enter a skill.");
+    check(integer(c.start,0,3599) && integer(c.end,1,3600) && c.end>c.start, c.name+": end must be later than start (0–3600 seconds).");
+    check(integer(c.hands,1,2), c.name+": use one or two dressers.");
+  });
+  check(unique(dressers), "Dresser names must be unique.");
+  check(unique(cues), "Cue names must be unique.");
+}
+
+function solve(plan) {
+  validate(plan);
+  const {dressers,cues,walk} = plan;
+  let comparisons=0;
+  const norm = s => s.trim().toLowerCase();
+  const options = cues.map(c => {
+    const eligible = dressers.map((d,i) =>
+      d.skills.some(s=>norm(s)===norm(c.skill)) && d.from<=c.start && c.end<=d.to ? i : -1).filter(i=>i>=0);
+    return c.hands===1 ? eligible.map(i=>1<<i) :
+      eligible.flatMap((i,j)=>eligible.slice(j+1).map(k=>(1<<i)|(1<<k)));
+  });
+  const blocks = cues.map(a=>cues.map(b=>{
+    const gap=a.side===b.side?0:walk;
+    return a.end+gap>b.start && b.end+gap>a.start;
+  }));
+  function feasible(ids) {
+    const assigned=Array(cues.length).fill(0);
+    const fail=new Set();
+    function visit(todo) {
+      if (!todo.length) return true;
+      const signature=todo.map(i=>i+":"+assigned.reduce((mask,v,j)=>mask|(blocks[i][j]?v:0),0)).join("|");
+      if (fail.has(signature)) return false;
+      let pick=-1, masks=null;
+      for (const i of todo) {
+        const blocked=assigned.reduce((mask,v,j)=>mask|(blocks[i][j]?v:0),0);
+        const allowed=options[i].filter(mask=>(mask&blocked)===0);
+        if (!allowed.length) { fail.add(signature); return false; }
+        if (masks===null || allowed.length<masks.length) { pick=i;masks=allowed; }
+      }
+      const rest=todo.filter(i=>i!==pick);
+      for(const mask of masks) {
+        assigned[pick]=mask;
+        comparisons++;
+        if(comparisons>175000) throw new RangeError("Search budget exceeded");
+        if(visit(rest)) return true;
+        assigned[pick]=0;
+      }
+      fail.add(signature);
+      return false;
+    }
+    return visit(ids) ? assigned : null;
+  }
+  const all=cues.map((_,i)=>i);
+  const assignment=feasible(all);
+  if(assignment) return { status:"ready", assignments:cues.map((c,i)=>({ ...c, dressers:dressers.filter((_,j)=>assignment[i]&(1<<j)).map(d=>d.name) })), comparisons };
+  let witness=all.slice();
+  for(const i of all) {
+    const smaller=witness.filter(j=>j!==i);
+    if(!feasible(smaller)) witness=smaller;
+  }
+  return {status:"blocked", witness:witness.map(i=>({name:cues[i].name, possibleCrews: options[i].length, ...cues[i]})), comparisons};
+}
+
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s??"").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const field = (label,key,value,type="text",extra="") => '<label class="'+key+'">'+label+'<input data-key="'+key+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
+const select = (label,key,value,items) => '<label class="'+key+'">'+label+'<select data-key="'+key+'">'+items.map(([v,t])=>'<option value="'+v+'" '+(value==v?'selected':'')+'>'+t+'</option>').join("")+'</select></label>';
+const seconds='min="0" max="3600" step="1"';
+const title='maxlength="30"';
+const resetCopy=()=>JSON.parse(JSON.stringify(sample));
+let current=resetCopy();
+let checked=null;
+function readRows(id) {
+  return Array.from($(id).children).map(row=>{
+    const vals={};
+    for(const el of row.querySelectorAll('[data-key]')) {
+      const k=el.dataset.key;
+      const v=el.value.trim();
+      vals[k]=el.type==="number"||k==="hands" ? v===""?NaN:Number(v) : k==="skills"?v.split(",").map(s=>s.trim()).filter(Boolean):v;
+    }
+    return vals;
+  });
+}
+function read() {
+  return {walk:$("walk").value===""?NaN:Number($("walk").value),cues:readRows("cues"),dressers:readRows("dressers")};
+}
+function newRow(kind,r,index) {
+  const n=document.createElement("div"); n.className="row "+kind;
+  n.setAttribute("role","group");
+  n.setAttribute("aria-label",(kind==="cue"?"Cue ":"Dresser ")+(index+1));
+  n.innerHTML=kind==="cue"
+    ? field("Cue name","name",r.name,"text",title)+select("Side","side",r.side,[["L","L"],["R","R"]])
+      +field("Start (s)","start",r.start,"number",seconds)+field("End (s)","end",r.end,"number",seconds)
+      +field("Skill","skill",r.skill,"text",title)+select("Dressers","hands",r.hands,[[1,"1"],[2,"2"]])
+    : field("Dresser name","name",r.name,"text",title)+field("Skills","skills",r.skills.join(", "),"text",'maxlength="190"')+
+      field("From (s)","from",r.from,"number",seconds)+field("Until (s)","to",r.to,"number",seconds);
+  const button=document.createElement("button");
+  button.type="button";button.textContent="Remove";
+  button.dataset.remove=kind;
+  button.setAttribute("aria-label","Remove "+kind+" "+(index+1));
+  button.addEventListener("click",()=>{
+    current=read();current[kind==="cue"?"cues":"dressers"].splice(index,1);
+    render();dirty();$(kind==="cue"?"addCue":"addDresser").focus();
+  });
+  n.append(button);return n;
+}
+function render() {
+  $("walk").value=current.walk;
+  $("cues").replaceChildren(...current.cues.map((c,i)=>newRow("cue",c,i)));
+  $("dressers").replaceChildren(...current.dressers.map((d,i)=>newRow("dresser",d,i)));
+  $("addCue").disabled=current.cues.length>=LIMITS.cues;
+  $("addDresser").disabled=current.dressers.length>=LIMITS.dressers;
+}
+function status(state,title,summary,entries=[]) {
+  const node=$("result");node.dataset.state=state;
+  node.innerHTML="<h2>"+esc(title)+"</h2><p>"+esc(summary)+"</p>"+(entries.length?"<ul>"+entries.map(([a,b,c])=>
+    "<li><strong>"+esc(a)+"</strong><span>"+esc(b)+"</span><span>"+esc(c)+"</span></li>").join("")+"</ul>":"");
+}
+function dirty() {
+  checked=null;$("export").disabled=true;
+  status("pending","Plan changed","Check the plan to refresh assignments or download a report.");
+}
+const stage = r => "Stage "+(r.side==="L"?"left":"right")+" · "+r.start+"–"+r.end+" s";
+function checkPlan() {
+  const plan=read();checked=null;$("export").disabled=true;
+  try {
+    const result=solve(plan);
+    checked={schema:"wardrobe-callboard/1",plan,result};$("export").disabled=false;
+    if(result.status==="ready") {
+      status("ready","All "+result.assignments.length+" cues covered","Each assignment meets its skill, staffing, availability and travel limits.",
+        result.assignments.slice().sort((a,b)=>a.start-b.start).map(r=>[r.name,stage(r),r.dressers.join(" + ")]));
+    } else {
+      const n=result.witness.length;
+      status("blocked",n===1?"One cue cannot be staffed":n+" cues cannot be staffed together",
+        n===1?"No eligible crew can cover this cue. Review skills, availability or crew size.":
+        "These cues alone are impossible. Remove any one from this set and the remaining cues in the set can be staffed.",
+        result.witness.map(r=>[r.name,stage(r),r.possibleCrews+" eligible "+(r.possibleCrews===1?"crew":"crews")+" in isolation"]));
+    }
+  } catch(e) {
+    if(e instanceof RangeError)status("pending","Check exceeded search budget","Split the plan into a shorter section or reduce the pairs of dressers.");
+    else status("invalid","Fix the plan",e.message);
+  }
+}
+function applySample(jam) {
+  current=resetCopy();if(jam)current.cues.push({...jamCue});render();checkPlan();
+}
+$("load").addEventListener("click",()=>applySample(false));
+$("jam").addEventListener("click",()=>applySample(true));
+$("addCue").addEventListener("click",()=>{
+  current=read();if(current.cues.length>=LIMITS.cues)return;
+  current.cues.push({name:"",side:"L",start:"",end:"",skill:"",hands:1});
+  render();dirty();$("cues").lastChild.querySelector("[data-key=name]").focus();
+});
+$("addDresser").addEventListener("click",()=>{
+  current=read();if(current.dressers.length>=LIMITS.dressers)return;
+  current.dressers.push({name:"",skills:[],from:"",to:""});
+  render();dirty();$("dressers").lastChild.querySelector("[data-key=name]").focus();
+});
+for(const id of ["cues","dressers","walk"]) { $(id).addEventListener("input",dirty);$(id).addEventListener("change",dirty); }
+$("run").addEventListener("submit",e=>{e.preventDefault();checkPlan();});
+$("export").addEventListener("click",()=>{
+  if(!checked)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(checked,null,2)+"\n"],{type:"application/json"}));
+  const a=document.createElement("a");a.href=url;a.download="wardrobe-check.json";document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+applySample(false);
+
+</script></body></html>
+
